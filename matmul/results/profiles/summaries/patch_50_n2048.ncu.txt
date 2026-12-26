@@ -1,0 +1,2 @@
+==ERROR== Could not open report file 'results/profiles/raw/patch_50_n2048.ncu-rep*'.
+==ERROR== The file does not exist or is not a regular file.

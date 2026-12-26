@@ -1,0 +1,145 @@
+Generating SQLite file results/profiles/raw/managed_n1048576.sqlite from results/profiles/raw/managed_n1048576.nsys-rep
+Processing [results/profiles/raw/managed_n1048576.sqlite] with [/usr/lib/nsight-systems/target-linux-x64/reports/nvtx_sum.py]... 
+SKIPPED: results/profiles/raw/managed_n1048576.sqlite does not contain NV Tools Extension (NVTX) data.
+
+Processing [results/profiles/raw/managed_n1048576.sqlite] with [/usr/lib/nsight-systems/target-linux-x64/reports/osrt_sum.py]... 
+
+ ** OS Runtime Summary (osrt_sum):
+
+ Time (%)  Total Time (ns)  Num Calls    Avg (ns)      Med (ns)    Min (ns)    Max (ns)    StdDev (ns)            Name         
+ --------  ---------------  ---------  ------------  ------------  ---------  -----------  ------------  ----------------------
+     70.5      627,106,721         46  13,632,754.8  10,113,377.0      1,306  176,354,970  27,354,299.4  poll                  
+     14.3      127,622,546         20   6,381,127.3     156,949.0      3,949  124,403,546  27,779,943.0  pthread_cond_timedwait
+     13.8      123,064,451        658     187,028.0      10,038.0      1,036   18,196,876     786,801.6  ioctl                 
+      0.6        5,056,902          1   5,056,902.0   5,056,902.0  5,056,902    5,056,902           0.0  nanosleep             
+      0.3        2,627,688         16     164,230.5      37,119.5      2,842    1,276,900     337,070.7  mmap64                
+      0.1        1,157,741          3     385,913.7     358,630.0    260,057      539,054     141,485.4  pthread_join          
+      0.1          942,027         52      18,115.9       3,268.0      1,202      212,125      40,228.3  mmap                  
+      0.0          388,779         22      17,671.8       1,939.0      1,021      336,373      71,196.0  close                 
+      0.0          237,271          1     237,271.0     237,271.0    237,271      237,271           0.0  pthread_cond_wait     
+      0.0          193,959         23       8,433.0       4,045.0      1,918       27,849       7,342.7  fgets                 
+      0.0          192,220         40       4,805.5       3,259.5      1,004       15,915       3,377.3  fclose                
+      0.0          182,588          4      45,647.0      46,109.5     38,007       52,362       7,213.0  pthread_create        
+      0.0          151,121         35       4,317.7       2,202.0      1,077       27,852       5,209.5  fopen                 
+      0.0          143,661          6      23,943.5       2,863.5      2,171      128,102      51,040.8  munmap                
+      0.0           78,519         28       2,804.3       2,567.5      1,080        5,352       1,302.0  open64                
+      0.0           35,839          1      35,839.0      35,839.0     35,839       35,839           0.0  ftruncate             
+      0.0           34,527         14       2,466.2       1,347.5      1,050       10,555       2,873.9  pthread_cond_broadcast
+      0.0           33,998         15       2,266.5       1,732.0      1,032        4,553       1,151.5  open                  
+      0.0           23,913          4       5,978.3       4,564.5      2,550       12,234       4,286.7  fopen64               
+      0.0           22,579          4       5,644.8       6,054.0      2,175        8,296       3,021.4  connect               
+      0.0           20,684          4       5,171.0       3,681.5      3,298       10,023       3,246.1  fread                 
+      0.0           16,669          6       2,778.2       1,458.5      1,024        5,770       2,319.9  read                  
+      0.0           13,798          4       3,449.5       3,488.0      2,211        4,611         980.8  openat64              
+      0.0           12,190          3       4,063.3       4,318.0      2,857        5,015       1,101.3  socket                
+      0.0           10,685          4       2,671.3       2,498.0      1,797        3,892       1,025.8  pipe2                 
+      0.0           10,100          7       1,442.9       1,396.0      1,027        2,124         348.8  write                 
+      0.0            7,347          1       7,347.0       7,347.0      7,347        7,347           0.0  pthread_mutex_lock    
+      0.0            7,315          2       3,657.5       3,657.5      2,587        4,728       1,513.9  fflush                
+      0.0            3,556          1       3,556.0       3,556.0      3,556        3,556           0.0  pthread_kill          
+      0.0            3,371          2       1,685.5       1,685.5      1,108        2,263         816.7  fwrite                
+      0.0            1,964          1       1,964.0       1,964.0      1,964        1,964           0.0  pthread_cond_signal   
+
+Processing [results/profiles/raw/managed_n1048576.sqlite] with [/usr/lib/nsight-systems/target-linux-x64/reports/cuda_api_sum.py]... 
+
+ ** CUDA API Summary (cuda_api_sum):
+
+ Time (%)  Total Time (ns)  Num Calls    Avg (ns)      Med (ns)     Min (ns)    Max (ns)   StdDev (ns)           Name          
+ --------  ---------------  ---------  ------------  ------------  ----------  ----------  -----------  -----------------------
+     70.6       58,968,600          1  58,968,600.0  58,968,600.0  58,968,600  58,968,600          0.0  cudaDeviceReset        
+     25.6       21,435,027          1  21,435,027.0  21,435,027.0  21,435,027  21,435,027          0.0  cudaProfilerStop       
+      2.4        2,017,325          3     672,441.7      66,133.0       3,949   1,947,243  1,104,448.1  cudaStreamSynchronize  
+      0.5          382,220          4      95,555.0      64,946.0         999     251,329    111,784.8  cudaFree               
+      0.2          134,619          4      33,654.8      12,997.5      11,552      97,072     42,283.7  cudaHostRegister       
+      0.1          124,112        962         129.0          98.0          59       3,172        138.4  cuGetProcAddress_v2    
+      0.1           91,987          1      91,987.0      91,987.0      91,987      91,987          0.0  cudaMemGetInfo         
+      0.1           87,758          1      87,758.0      87,758.0      87,758      87,758          0.0  cuLibraryLoadData      
+      0.1           83,259          4      20,814.8      20,511.0       7,259      34,978     14,481.0  cudaHostUnregister     
+      0.1           60,221          1      60,221.0      60,221.0      60,221      60,221          0.0  cudaMalloc             
+      0.1           58,511          2      29,255.5      29,255.5      10,737      47,774     26,189.1  cudaMallocManaged      
+      0.1           46,590          1      46,590.0      46,590.0      46,590      46,590          0.0  cudaLaunchKernel       
+      0.0           27,675          1      27,675.0      27,675.0      27,675      27,675          0.0  cudaMemsetAsync        
+      0.0           17,916          1      17,916.0      17,916.0      17,916      17,916          0.0  cudaStreamCreate       
+      0.0           15,135          2       7,567.5       7,567.5       6,467       8,668      1,556.3  cudaEventRecord        
+      0.0            7,532          1       7,532.0       7,532.0       7,532       7,532          0.0  cudaProfilerStart      
+      0.0            3,663          1       3,663.0       3,663.0       3,663       3,663          0.0  cudaEventSynchronize   
+      0.0            3,106          1       3,106.0       3,106.0       3,106       3,106          0.0  cudaStreamDestroy      
+      0.0            2,848          1       2,848.0       2,848.0       2,848       2,848          0.0  cuCtxSynchronize       
+      0.0            2,502          2       1,251.0       1,251.0       1,111       1,391        198.0  cuInit                 
+      0.0            1,874          2         937.0         937.0         322       1,552        869.7  cudaEventCreate        
+      0.0            1,493          2         746.5         746.5         223       1,270        740.3  cudaEventDestroy       
+      0.0              918          1         918.0         918.0         918         918          0.0  cudaGetDeviceProperties
+      0.0              362          2         181.0         181.0         104         258        108.9  cuModuleGetLoadingMode 
+      0.0              321          1         321.0         321.0         321         321          0.0  cuLibraryGetKernel     
+      0.0              283          1         283.0         283.0         283         283          0.0  cuKernelGetName        
+
+Processing [results/profiles/raw/managed_n1048576.sqlite] with [/usr/lib/nsight-systems/target-linux-x64/reports/cuda_gpu_kern_sum.py]... 
+
+ ** CUDA GPU Kernel Summary (cuda_gpu_kern_sum):
+
+ Time (%)  Total Time (ns)  Instances   Avg (ns)     Med (ns)    Min (ns)   Max (ns)   StdDev (ns)                    Name                  
+ --------  ---------------  ---------  -----------  -----------  ---------  ---------  -----------  ----------------------------------------
+    100.0        1,948,581          1  1,948,581.0  1,948,581.0  1,948,581  1,948,581          0.0  add_managed(int, const float *, float *)
+
+Processing [results/profiles/raw/managed_n1048576.sqlite] with [/usr/lib/nsight-systems/target-linux-x64/reports/cuda_gpu_mem_time_sum.py]... 
+
+ ** CUDA GPU MemOps Summary (by Time) (cuda_gpu_mem_time_sum):
+
+ Time (%)  Total Time (ns)  Count  Avg (ns)  Med (ns)  Min (ns)  Max (ns)  StdDev (ns)               Operation              
+ --------  ---------------  -----  --------  --------  --------  --------  -----------  ------------------------------------
+     67.8          851,786     78  10,920.3   3,455.0     1,759    87,264     20,371.6  [CUDA memcpy Unified Host-to-Device]
+     27.1          339,958     24  14,164.9   3,295.5     1,087    82,016     23,536.1  [CUDA memcpy Unified Device-to-Host]
+      5.1           63,680      1  63,680.0  63,680.0    63,680    63,680          0.0  [CUDA memset]                       
+
+Processing [results/profiles/raw/managed_n1048576.sqlite] with [/usr/lib/nsight-systems/target-linux-x64/reports/cuda_gpu_mem_size_sum.py]... 
+
+ ** CUDA GPU MemOps Summary (by Size) (cuda_gpu_mem_size_sum):
+
+ Total (MB)  Count  Avg (MB)  Med (MB)  Min (MB)  Max (MB)  StdDev (MB)               Operation              
+ ----------  -----  --------  --------  --------  --------  -----------  ------------------------------------
+     33.554      1    33.554    33.554    33.554    33.554        0.000  [CUDA memset]                       
+      8.389     78     0.108     0.025     0.004     1.016        0.238  [CUDA memcpy Unified Host-to-Device]
+      4.194     24     0.175     0.033     0.004     1.044        0.307  [CUDA memcpy Unified Device-to-Host]
+
+Processing [results/profiles/raw/managed_n1048576.sqlite] with [/usr/lib/nsight-systems/target-linux-x64/reports/openmp_sum.py]... 
+SKIPPED: results/profiles/raw/managed_n1048576.sqlite does not contain OpenMP event data.
+
+Processing [results/profiles/raw/managed_n1048576.sqlite] with [/usr/lib/nsight-systems/target-linux-x64/reports/opengl_khr_range_sum.py]... 
+SKIPPED: results/profiles/raw/managed_n1048576.sqlite does not contain KHR Extension (KHR_DEBUG) data.
+
+Processing [results/profiles/raw/managed_n1048576.sqlite] with [/usr/lib/nsight-systems/target-linux-x64/reports/opengl_khr_gpu_range_sum.py]... 
+SKIPPED: results/profiles/raw/managed_n1048576.sqlite does not contain GPU KHR Extension (KHR_DEBUG) data.
+
+Processing [results/profiles/raw/managed_n1048576.sqlite] with [/usr/lib/nsight-systems/target-linux-x64/reports/vulkan_marker_sum.py]... 
+SKIPPED: results/profiles/raw/managed_n1048576.sqlite does not contain Vulkan Debug Extension (Vulkan Debug Util) data.
+
+Processing [results/profiles/raw/managed_n1048576.sqlite] with [/usr/lib/nsight-systems/target-linux-x64/reports/vulkan_gpu_marker_sum.py]... 
+SKIPPED: results/profiles/raw/managed_n1048576.sqlite does not contain GPU Vulkan Debug Extension (GPU Vulkan Debug markers) data.
+
+Processing [results/profiles/raw/managed_n1048576.sqlite] with [/usr/lib/nsight-systems/target-linux-x64/reports/dx11_pix_sum.py]... 
+SKIPPED: results/profiles/raw/managed_n1048576.sqlite does not contain DX11 CPU debug markers.
+
+Processing [results/profiles/raw/managed_n1048576.sqlite] with [/usr/lib/nsight-systems/target-linux-x64/reports/dx12_gpu_marker_sum.py]... 
+SKIPPED: results/profiles/raw/managed_n1048576.sqlite does not contain DX12 GPU debug markers.
+
+Processing [results/profiles/raw/managed_n1048576.sqlite] with [/usr/lib/nsight-systems/target-linux-x64/reports/dx12_pix_sum.py]... 
+SKIPPED: results/profiles/raw/managed_n1048576.sqlite does not contain DX12 CPU debug markers.
+
+Processing [results/profiles/raw/managed_n1048576.sqlite] with [/usr/lib/nsight-systems/target-linux-x64/reports/wddm_queue_sum.py]... 
+SKIPPED: results/profiles/raw/managed_n1048576.sqlite does not contain WDDM context data.
+
+Processing [results/profiles/raw/managed_n1048576.sqlite] with [/usr/lib/nsight-systems/target-linux-x64/reports/um_sum.py]... 
+SKIPPED: results/profiles/raw/managed_n1048576.sqlite does not contain CUDA Unified Memory CPU page faults data.
+
+Processing [results/profiles/raw/managed_n1048576.sqlite] with [/usr/lib/nsight-systems/target-linux-x64/reports/um_total_sum.py]... 
+SKIPPED: results/profiles/raw/managed_n1048576.sqlite does not contain CUDA Unified Memory CPU page faults data.
+
+Processing [results/profiles/raw/managed_n1048576.sqlite] with [/usr/lib/nsight-systems/target-linux-x64/reports/um_cpu_page_faults_sum.py]... 
+SKIPPED: results/profiles/raw/managed_n1048576.sqlite does not contain CUDA Unified Memory CPU page faults data.
+
+Processing [results/profiles/raw/managed_n1048576.sqlite] with [/usr/lib/nsight-systems/target-linux-x64/reports/openacc_sum.py]... 
+SKIPPED: results/profiles/raw/managed_n1048576.sqlite does not contain OpenACC event data.
+
+Processing [results/profiles/raw/managed_n1048576.sqlite] with [/usr/lib/nsight-systems/target-linux-x64/reports/syscall_sum.py]... 
+SKIPPED: results/profiles/raw/managed_n1048576.sqlite does not contain syscall data.
+
