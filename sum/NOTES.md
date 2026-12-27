@@ -112,3 +112,72 @@ Write the prediction before running anything.
 - **Next:** stop. The kernel is at the memory bound: 67 MB at 248 GB/s is
   about 270 us, and ncu's Duration is 276 us. A sum must read every byte
   once, so nothing is left inside the kernel.
+
+## What I learned
+
+### What sum showed
+
+- The limit moved with every fix: contention on one address → the fold's
+  shared memory work → the memory path itself.
+- Stop when the time is just bytes over bandwidth.
+- Each launch has a fixed cost, so small sizes squash every ratio.
+
+### Reading the profile
+
+The two ideas that made the numbers make sense.
+
+**Atomics:** one instruction, not a lock. The warp neither spins nor sleeps;
+it stalls until memory returns the result. A stalled warp issues nothing, so
+contention looks like idle hardware, not busy hardware.
+
+**Warp scheduler:** a circuit in each SM. Every cycle it picks a ready warp
+and issues one instruction for all 32 threads, with no switching cost. Like
+hyperthreading with dozens of threads. `__syncthreads()` is what keeps the
+fold's rounds in lockstep.
+
+### The loop
+
+Predict → benchmark → profile → write the conclusion against the prediction.
+
+| Tool      | Question                 |
+| --------- | ------------------------ |
+| Benchmark | How fast?                |
+| nsys      | Where does the time go?  |
+| ncu       | Why is this kernel slow? |
+
+In ncu, go straight to the section that tests the hypothesis. The headline is
+only a pointer: it's the highest of several figures.
+
+### CPU to GPU tools
+
+| CPU                          | GPU                          |
+| ---------------------------- | ---------------------------- |
+| `perf record`, `perf report` | `nsys profile`, `nsys stats` |
+| `perf stat`, `perf annotate` | `ncu`                        |
+
+- Trap: `nsys stats` is the twin of `perf report`, not `perf stat`.
+- perf samples and estimates; nsys traces every kernel and copy.
+
+### Memory levels
+
+| Level         | Scope        | Note                            |
+| ------------- | ------------ | ------------------------------- |
+| Registers     | Thread       | The compiler picks how many     |
+| Shared memory | Block        | Small; gone when the block ends |
+| Global memory | Every thread | The GPU's own RAM (VRAM)        |
+
+### Project layout
+
+- Kernels: one file per variant, behind one interface header.
+- Benchmark: one file owns the workload, the check and the timed scope.
+  Kernel and size are just axes.
+- Around them: the profile script, the results, and notes with predictions.
+- Test for any file: does it add to the structure, or is it just there?
+
+### What makes a CUDA file
+
+- It needs nvcc only if it has GPU code (a kernel or device function) or the
+  `<<<>>>` launch syntax. Calls that just talk to the GPU, like `cudaMalloc`,
+  are plain C++.
+- A kernel is the entry point the host launches; a device function is a
+  helper it calls.

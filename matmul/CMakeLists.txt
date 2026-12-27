@@ -29,14 +29,19 @@ target_compile_options(matmul PRIVATE -lineinfo)
 
 # Variant 4 is variant 3's kernel with a limit on registers per thread, so that
 # two blocks fit on an SM. The limit is a build setting, so it lives here.
-set_source_files_properties(kernels/04_register_cap.cu PROPERTIES
+set_source_files_properties(kernels/04_deadend_register_cap.cu PROPERTIES
   COMPILE_OPTIONS "--maxrregcount=40"
 )
 
-# Variant 5's block is 32 warps, which fits the register pool only at 64
+# From variant 5 on a block is 32 warps, which fits the register pool only at 64
 # registers per thread or fewer. One more and the kernel cannot launch, so the
 # limit is set here instead of left to the compiler.
-set_source_files_properties(kernels/05_overlap.cu PROPERTIES
+set_source_files_properties(
+  kernels/05_deadend_overlap.cu
+  kernels/06_full_block.cu
+  kernels/07_batched_load.cu
+  kernels/08_wide_store.cu
+  PROPERTIES
   COMPILE_OPTIONS "--maxrregcount=64"
 )
 

@@ -19,7 +19,7 @@ static constexpr int block_threads = block_cols * block_rows;
 //   - round_steps is 32, not 50, so a block needs 28.7 KB of shared memory,
 //     the amount variant 2 used when two of its blocks fit.
 template <int round_steps>
-__global__ void matmul_capped(const float* a, const float* b, float* c, int n) {
+__global__ void matmul_deadend_capped(const float* a, const float* b, float* c, int n) {
     __shared__ float a_rows[tile_rows][round_steps];  // [r][s] is a[tile_row0 + r][k0 + s]
     __shared__ float b_cols[round_steps][tile_cols];  // [s][q] is b[k0 + s][tile_col0 + q]
 
@@ -79,12 +79,12 @@ __global__ void matmul_capped(const float* a, const float* b, float* c, int n) {
 }
 
 template <int round_steps>
-static void launch_capped(const float* a, const float* b, float* c, int n, cudaStream_t stream) {
+static void launch_deadend_capped(const float* a, const float* b, float* c, int n, cudaStream_t stream) {
     dim3 block(block_cols, block_rows);
     dim3 grid((n + tile_cols - 1) / tile_cols, (n + tile_rows - 1) / tile_rows);
-    matmul_capped<round_steps><<<grid, block, 0, stream>>>(a, b, c, n);
+    matmul_deadend_capped<round_steps><<<grid, block, 0, stream>>>(a, b, c, n);
 }
 
-void launch_capped_32(const float* a, const float* b, float* c, int n, cudaStream_t stream) {
-    launch_capped<32>(a, b, c, n, stream);
+void launch_deadend_capped_32(const float* a, const float* b, float* c, int n, cudaStream_t stream) {
+    launch_deadend_capped<32>(a, b, c, n, stream);
 }

@@ -7,7 +7,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CUDA_STANDARD 17)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-project(add LANGUAGES CXX CUDA)
+project(vector_add LANGUAGES CXX CUDA)
 
 include(FetchContent)
 FetchContent_Declare(nvbench
@@ -17,12 +17,12 @@ FetchContent_Declare(nvbench
 FetchContent_MakeAvailable(nvbench)
 
 file(GLOB kernels CONFIGURE_DEPENDS kernels/*.cu)
-add_executable(add ${kernels})
-target_include_directories(add PRIVATE harness)
-target_link_libraries(add PRIVATE nvbench::main)
+add_executable(vector_add ${kernels})
+target_include_directories(vector_add PRIVATE harness)
+target_link_libraries(vector_add PRIVATE nvbench::main)
 
 add_custom_target(benchmarks
-  COMMAND add --csv results/benchmarks/add.csv
+  COMMAND vector_add --csv results/benchmarks/vector_add.csv
   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
   USES_TERMINAL
 )

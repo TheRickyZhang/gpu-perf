@@ -60,10 +60,13 @@ static Launcher launcher_named(const std::string& kernel) {
     if (kernel == "shared_128") return launch_shared_128;
     if (kernel == "patch_50") return launch_patch_50;
     if (kernel == "patch_24") return launch_patch_24;
-    if (kernel == "capped_32") return launch_capped_32;
-    if (kernel == "overlap_8loaders") return launch_overlap_8loaders;
-    if (kernel == "overlap_12loaders") return launch_overlap_12loaders;
-    if (kernel == "overlap_16loaders") return launch_overlap_16loaders;
+    if (kernel == "deadend_capped_32") return launch_deadend_capped_32;
+    if (kernel == "deadend_overlap_8loaders") return launch_deadend_overlap_8loaders;
+    if (kernel == "deadend_overlap_12loaders") return launch_deadend_overlap_12loaders;
+    if (kernel == "deadend_overlap_16loaders") return launch_deadend_overlap_16loaders;
+    if (kernel == "full_48") return launch_full_48;
+    if (kernel == "batched_48") return launch_batched_48;
+    if (kernel == "wide_store_48") return launch_wide_store_48;
     std::fprintf(stderr, "no kernel named %s\n", kernel.c_str());
     std::exit(1);
 }
@@ -112,6 +115,7 @@ void bench_matmul(nvbench::state& state) {
 }
 NVBENCH_BENCH(bench_matmul)
     .set_name("matmul")
-    .add_string_axis("kernel", {"naive", "shared_128", "patch_50", "patch_24", "capped_32", "overlap_8loaders",
-                                "overlap_12loaders", "overlap_16loaders"})
+    .add_string_axis("kernel", {"naive", "shared_128", "patch_50", "patch_24", "deadend_overlap_8loaders",
+                                "deadend_overlap_12loaders", "deadend_overlap_16loaders", "full_48", "batched_48",
+                                "wide_store_48"})
     .add_int64_power_of_two_axis("n", {8, 10, 11});

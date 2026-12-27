@@ -53,7 +53,7 @@ __device__ inline void load_round(const float* a, const float* b, int n, int til
 // barrier they swap. So while loader warps wait on global memory, the
 // schedulers still have compute warps to run.
 template <int compute_warps>
-__global__ void matmul_overlap(const float* a, const float* b, float* c, int n) {
+__global__ void matmul_deadend_overlap(const float* a, const float* b, float* c, int n) {
     constexpr int loader_warps = block_warps - compute_warps;
     constexpr int tile_rows = compute_warps * patch;
 
@@ -121,21 +121,21 @@ __global__ void matmul_overlap(const float* a, const float* b, float* c, int n) 
 }
 
 template <int compute_warps>
-static void launch_overlap(const float* a, const float* b, float* c, int n, cudaStream_t stream) {
+static void launch_deadend_overlap(const float* a, const float* b, float* c, int n, cudaStream_t stream) {
     constexpr int tile_rows = compute_warps * patch;
     dim3 block(block_cols, block_warps);
     dim3 grid((n + tile_cols - 1) / tile_cols, (n + tile_rows - 1) / tile_rows);
-    matmul_overlap<compute_warps><<<grid, block, 0, stream>>>(a, b, c, n);
+    matmul_deadend_overlap<compute_warps><<<grid, block, 0, stream>>>(a, b, c, n);
 }
 
 // 24 compute warps and 8 loaders: variant 3's tile.
-void launch_overlap_8loaders(const float* a, const float* b, float* c, int n, cudaStream_t stream) {
-    launch_overlap<24>(a, b, c, n, stream);
+void launch_deadend_overlap_8loaders(const float* a, const float* b, float* c, int n, cudaStream_t stream) {
+    launch_deadend_overlap<24>(a, b, c, n, stream);
 }
 // More loaders means fewer compute warps, since a block has 32 warps in all.
-void launch_overlap_12loaders(const float* a, const float* b, float* c, int n, cudaStream_t stream) {
-    launch_overlap<20>(a, b, c, n, stream);
+void launch_deadend_overlap_12loaders(const float* a, const float* b, float* c, int n, cudaStream_t stream) {
+    launch_deadend_overlap<20>(a, b, c, n, stream);
 }
-void launch_overlap_16loaders(const float* a, const float* b, float* c, int n, cudaStream_t stream) {
-    launch_overlap<16>(a, b, c, n, stream);
+void launch_deadend_overlap_16loaders(const float* a, const float* b, float* c, int n, cudaStream_t stream) {
+    launch_deadend_overlap<16>(a, b, c, n, stream);
 }

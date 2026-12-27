@@ -8,7 +8,11 @@
 - **Workload:** small whole numbers that vary by position, so the product is
   exact in floats. n = 2^8, 2^10, 2^11. Same for every variant.
 - **Machine:** NVIDIA GeForce RTX 4060 Laptop GPU.
-- **Bound:**
+- **Bound:** 1.23 ms at n = 2^11, for the arithmetic alone: n^3
+  multiply-adds, at 128 per cycle on each of 24 SMs, at the 2.27 GHz seen
+  during a run.
+- **Reference:** cuBLAS `sgemm`, NVIDIA's own library, takes 2.06 ms at
+  n = 2^11 (`patch_50` took 3.50 ms in the same runs).
 
 ## Layout
 
@@ -25,9 +29,30 @@
     cmake -B build && cmake --build build
     cmake --build build --target benchmarks
     harness/profile.sh nsys naive
-    harness/profile.sh ncu overlap_16loaders 2^11
+    harness/profile.sh ncu batched_48 2^11
+
+Comparing two kernels:
+
+- Time: run the pair in one go, a few times, so both see the same
+  conditions. The gap should hold every time.
+
+      build/matmul --benchmark matmul \
+          --axis "kernel=[batched_48,wide_store_48]" --axis "n=2048"
+
+- Every metric: diff the two saved summaries.
+
+      cd results/profiles/summaries
+      nvim -d batched_48_n2048.ncu.txt wide_store_48_n2048.ncu.txt
+
+- In `ncu-ui`, with both recordings open: on the older one, Compare >
+  Add Baseline. The newer one's Details page then shows the difference
+  beside every number. Compare > Source Comparison puts the two sources
+  side by side.
 
 ## Variants
+
+`deadend_` in a file or kernel name marks an attempt that lost to
+`patch_50` and that later variants do not build on.
 
 One variant at a time. The next variant is not written until the last
 one's profile says what to try. Write the prediction before running anything.
@@ -281,11 +306,11 @@ one's profile says what to try. Write the prediction before running anything.
     about two thirds of the card's arithmetic is unused.
 - **Next:** fill the empty seats: get two blocks onto each SM.
 
-### 04 register_cap
+### 04 deadend_register_cap
 
 - **Change:** the kernel of variant 3, unchanged, built so that two
-  blocks fit on an SM. Kernel `capped_32`.
-  - Registers: `kernels/04_register_cap.cu` is built with
+  blocks fit on an SM. Kernel `deadend_capped_32`.
+  - Registers: `kernels/04_deadend_register_cap.cu` is built with
     `--maxrregcount=40` (set in `CMakeLists.txt`), so a thread uses 40
     registers, not 64.
   - Why 40 and not 42: registers are handed out per warp in units of
@@ -299,7 +324,7 @@ one's profile says what to try. Write the prediction before running anything.
   generation, off the card):
   - The compiler's own report matches the profiles for the first three
     kernels (40, 40 and 64 registers), so it stands in for this build.
-  - `capped_32`: 40 registers, 28.7 KB of shared memory, 768 threads a
+  - `deadend_capped_32`: 40 registers, 28.7 KB of shared memory, 768 threads a
     block. `shared_128` has the same three figures, and its profile
     showed two blocks per SM at 99.7% occupancy.
   - The cap is not free. The compiler spills: 27 instructions that read
@@ -316,21 +341,21 @@ one's profile says what to try. Write the prediction before running anything.
     brings it close to the cap.
   - Profile: No Eligible falls a lot from 41%. This assumes the kernel
     is issue bound and that the 41% came mostly from the empty seats.
-- **Measured:** `capped_32` is slower than `patch_50` at every size.
+- **Measured:** `deadend_capped_32` is slower than `patch_50` at every size.
 
-  | n    | `patch_50` | `capped_32` | Speedup |
-  | ---- | ---------- | ----------- | ------- |
-  | 2^8  | 43.2 us    | 54.6 us     | 0.79x   |
-  | 2^10 | 0.515 ms   | 0.551 ms    | 0.93x   |
-  | 2^11 | 3.56 ms    | 4.01 ms     | 0.89x   |
+  | n    | `patch_50` | `deadend_capped_32` | Speedup |
+  | ---- | ---------- | ------------------- | ------- |
+  | 2^8  | 43.2 us    | 54.6 us             | 0.79x   |
+  | 2^10 | 0.515 ms   | 0.551 ms            | 0.93x   |
+  | 2^11 | 3.56 ms    | 4.01 ms             | 0.89x   |
 
   - Noise is about 1%, so the 11% at n = 2^11 is real.
   - Not yet known: whether two blocks were seated. No profile of
-    `capped_32` has been taken.
+    `deadend_capped_32` has been taken.
   - This variant differs from `patch_50` in three ways at once: the
     register cap, the spills the cap causes, and x (32, not 50). The
     benchmark cannot say which of them cost the time.
-- **Profile:** `capped_32` at n = 2^11, with `patch_50` in brackets.
+- **Profile:** `deadend_capped_32` at n = 2^11, with `patch_50` in brackets.
   - Two blocks were seated: 40 registers per thread, all three block
     limits at 2, achieved occupancy 97.2% (50.0%).
   - Active warps per scheduler 11.7 (6.0), but eligible warps per
@@ -407,7 +432,7 @@ stalls per line of the kernel.
   Overlapping can reach the load stage's 55%, not the 20% inside the
   compute loop. Two blocks per SM waits until after this.
 
-### 05 overlap
+### 05 deadend_overlap
 
 - **Change:** loading and computing overlap. Some warps only load, some
   only compute, and there are two buffers in shared memory. Each round
@@ -424,7 +449,8 @@ stalls per line of the kernel.
     768, so there are 8 spare warps. All 24 warps keep computing and
     the loaders are added on top.
   - How many loaders is measured: 2, 4 and 8 (kernels
-    `overlap_2loaders`, `overlap_4loaders`, `overlap_8loaders`).
+    `deadend_overlap_2loaders`, `deadend_overlap_4loaders`,
+    `deadend_overlap_8loaders`).
   - x is halved to make room for the second buffer.
 - **Adjustments made while building it:**
   - x = 24, not 25. Then every row of a buffer starts on a 16 byte
@@ -462,14 +488,14 @@ stalls per line of the kernel.
 - **Measured:** at n = 2^11. All three overlap kernels are slower than
   both controls.
 
-  | Kernel             | Time    | vs `patch_50` | vs `patch_24` |
-  | ------------------ | ------- | ------------- | ------------- |
-  | `patch_50`         | 3.60 ms | 1.00x         | 1.14x         |
-  | `patch_24`         | 4.09 ms | 0.88x         | 1.00x         |
-  | `capped_32`        | 4.06 ms | 0.89x         | 1.01x         |
-  | `overlap_2loaders` | 15.3 ms | 0.24x         | 0.27x         |
-  | `overlap_4loaders` | 8.28 ms | 0.44x         | 0.49x         |
-  | `overlap_8loaders` | 4.93 ms | 0.73x         | 0.83x         |
+  | Kernel                     | Time    | vs `patch_50` | vs `patch_24` |
+  | -------------------------- | ------- | ------------- | ------------- |
+  | `patch_50`                 | 3.60 ms | 1.00x         | 1.14x         |
+  | `patch_24`                 | 4.09 ms | 0.88x         | 1.00x         |
+  | `deadend_capped_32`        | 4.06 ms | 0.89x         | 1.01x         |
+  | `deadend_overlap_2loaders` | 15.3 ms | 0.24x         | 0.27x         |
+  | `deadend_overlap_4loaders` | 8.28 ms | 0.44x         | 0.49x         |
+  | `deadend_overlap_8loaders` | 4.93 ms | 0.73x         | 0.83x         |
 
   - Time falls as loaders are added. The three fit about
     1.5 ms + 28 ms / loaders: a fixed part, plus loading that is shared
@@ -478,18 +504,18 @@ stalls per line of the kernel.
   - The control: x = 24 costs 13.5% against x = 50 (`patch_24` against
     `patch_50`), even with fewer shared loads per step. That is far
     more than the 0.1 ms estimated for it.
-  - `capped_32` and `patch_24` come out the same. So most of what
+  - `deadend_capped_32` and `patch_24` come out the same. So most of what
     variant 4 lost was the smaller x, not the cap or the spills, and
     two blocks per SM neither helped nor hurt much.
 - **Second run, more loaders.** A block cannot have more than 32 warps
   (1,024 threads), and 24 + 8 already is 32. So more loaders means
   fewer compute warps, and a tile with fewer rows:
 
-  | Kernel              | Compute | Loaders | Tile      | Shared  |
-  | ------------------- | ------- | ------- | --------- | ------- |
-  | `overlap_8loaders`  | 24      | 8       | 96 x 128  | 42.0 KB |
-  | `overlap_12loaders` | 20      | 12      | 80 x 128  | 39.0 KB |
-  | `overlap_16loaders` | 16      | 16      | 64 x 128  | 36.0 KB |
+  | Kernel                      | Compute | Loaders | Tile     | Shared  |
+  | --------------------------- | ------- | ------- | -------- | ------- |
+  | `deadend_overlap_8loaders`  | 24      | 8       | 96 x 128 | 42.0 KB |
+  | `deadend_overlap_12loaders` | 20      | 12      | 80 x 128 | 39.0 KB |
+  | `deadend_overlap_16loaders` | 16      | 16      | 64 x 128 | 36.0 KB |
 
   - The 2 and 4 loader kernels are removed from the benchmark; their
     times are in the table above.
@@ -505,13 +531,13 @@ stalls per line of the kernel.
     issues the next.
 - **Second run, measured** at n = 2^11:
 
-  | Kernel              | Time    | vs `patch_50` | vs `patch_24` |
-  | ------------------- | ------- | ------------- | ------------- |
-  | `patch_50`          | 3.62 ms | 1.00x         | 1.14x         |
-  | `patch_24`          | 4.11 ms | 0.88x         | 1.00x         |
-  | `overlap_8loaders`  | 5.21 ms | 0.69x         | 0.79x         |
-  | `overlap_12loaders` | 4.55 ms | 0.80x         | 0.90x         |
-  | `overlap_16loaders` | 4.31 ms | 0.84x         | 0.95x         |
+  | Kernel                      | Time    | vs `patch_50` | vs `patch_24` |
+  | --------------------------- | ------- | ------------- | ------------- |
+  | `patch_50`                  | 3.62 ms | 1.00x         | 1.14x         |
+  | `patch_24`                  | 4.11 ms | 0.88x         | 1.00x         |
+  | `deadend_overlap_8loaders`  | 5.21 ms | 0.69x         | 0.79x         |
+  | `deadend_overlap_12loaders` | 4.55 ms | 0.80x         | 0.90x         |
+  | `deadend_overlap_16loaders` | 4.31 ms | 0.84x         | 0.95x         |
 
   - More loaders still helps, but the gain is flattening: 0.66 ms from
     8 to 12, then 0.24 ms from 12 to 16. No overlap kernel beats either
@@ -521,13 +547,13 @@ stalls per line of the kernel.
     and 4.31. A guess made before the run (compute at 2.25 ms plus
     loading at 19 ms / loaders, so about 3.4 ms at 16) was also low.
     So with 16 loaders something other than loading holds the time up.
-  - `overlap_8loaders` is 6% slower than in the first run (5.21 against
+  - `deadend_overlap_8loaders` is 6% slower than in the first run (5.21 against
     4.93 ms). The kernel was reworked in between and is now built with
     the 64 register limit; which of those did it is not known.
-  - At n = 2^8, `overlap_16loaders` is the fastest of the patch family
+  - At n = 2^8, `deadend_overlap_16loaders` is the fastest of the patch family
     (1.11x `patch_50`): its smaller tile means more blocks, so more SMs
     get work.
-- **Profile:** `overlap_16loaders` at n = 2^11, with `patch_50` in
+- **Profile:** `deadend_overlap_16loaders` at n = 2^11, with `patch_50` in
   brackets.
   - No Eligible 46.5% (41.1%). Issue slots busy 52.1% (57.8%). The
     overlap did not fill the idle cycles; there are slightly more.
@@ -546,5 +572,320 @@ stalls per line of the kernel.
   - Reading the Source page: Warp Stall Sampling says where a stuck warp
     is sitting. Attributed Stalls is a different column, which pins a
     stall on the instruction being waited for. The two do not add.
+  - Where warp time goes (Warp Stall Sampling, All Samples, which
+    counts running and stuck warps alike):
+
+    | Lines                   | Share of samples |
+    | ----------------------- | ---------------- |
+    | inside `load_round`     | about 40%        |
+    | the round loop line     | about 25%        |
+    | the compute lines, rest | about 35%        |
+
+  - Who waits at the barrier. Loaders and compute warps are 16 each,
+    so each kind owns about 50 of the 100. Loaders spend 40 in loading
+    code, which leaves 10 at the barrier. Compute warps spend 35 in
+    compute code, which leaves 15. 10 + 15 is the 25 on the loop line.
+    Both kinds wait, by about the same amount.
+  - Stalled samples per instruction executed: 1.5 to 2 on the loading
+    lines, about 30 on the round loop line.
+  - In the loader's compiled code a load from global memory is followed
+    by its store to shared memory, then the next load. So a loader warp
+    has one load in flight at a time. (For b, some go out four at a time.)
+- **Conclusion:** dead end. Moving more warps over to loading is not worth much
+  more: at 16 and 16 the two kinds are about balanced. What is
+  expensive is the waiting at the barrier, a quarter of all warp time.
+  - Overlapping hides the load stage's waiting, but pays for it with fewer
+    compute warps, a smaller tile and half the x.
+  - What a perfect overlap could give: `patch_50` with loading skipped after
+    the first round (wrong answers, timing only) takes 2.47 ms, so 1.4x.
+- **Next:** go back to `patch_50` and make the load stage itself cheaper.
+  Two changes, one variant each: the sizes, then the loads. Sizes first,
+  because loads of four values need x to be a multiple of 4.
+
+### 06 full_block
+
+- **Change:** the kernel of variant 3 with two sizes changed. Kernel
+  `full_48`.
+  - 32 compute warps, not 24, so the 8 spare seats compute. The tile is 128
+    by 128. Each step of k loads 256 values for 16,384 multiply-adds: 64 per
+    value, up from 55.
+  - x = 48, not 50, so every row of `a_rows` starts on a 16 byte boundary:
+    2 shared loads per step of k, down from 3. Shared memory is 48 KB.
+  - Built with a limit of 64 registers, the most at which 32 warps fit.
+- **Prototype**, timed before this was written, in place of a prediction, at
+  n = 2^11: 3.28 ms, against 3.50 ms for `patch_50`. x = 48 on its own, with
+  24 warps, was slower (3.60 ms), so the gain is from the warps and the tile.
+- **Measured:** against `patch_50` in the same run:
+
+  | n    | `patch_50` | `full_48` | Speedup |
+  | ---- | ---------- | --------- | ------- |
+  | 2^8  | 43.1 us    | 49.4 us   | 0.87x   |
+  | 2^10 | 0.528 ms   | 0.484 ms  | 1.09x   |
+  | 2^11 | 3.70 ms    | 3.39 ms   | 1.09x   |
+
+  - Slower at n = 2^8: the bigger tile means 4 blocks, not 6, so fewer of
+    the 24 SMs get work.
+- **Profile:** `full_48` at n = 2^11, with `patch_50` in brackets.
+  - Executed instructions 400 million (445 million). No Eligible 42%
+    (41%).
+  - Time goes as instructions over the share of cycles that issue. That
+    share barely moved, and 445 / 400 is 1.11, so the 1.09x is mostly from
+    doing fewer instructions.
+  - Block limit is 1 by registers, by shared memory and by warps.
+  - Top stalls: short scoreboard, not selected, long scoreboard.
+  - Where the 45 million went. Guess before looking: mostly the shared
+    loads, 2 a step instead of 3. From the Source page (Instructions
+    Executed, as a share of the 400 million):
+
+    | Lines                      | `full_48`    | `patch_50` | Saved |
+    | -------------------------- | ------------ | ---------- | ----- |
+    | reads of a_rows, b_cols    | 10%, 40 M    | 52 M       | 12 M  |
+    | the multiply-add           | 67.5%, 270 M | 277 M      | 7 M   |
+    | loads into a_rows, b_cols  | 11.7%, 47 M  | not known  |       |
+
+  - The shared loads were 12 of the 45 million: part of it, not most.
+  - 7 million fewer multiply-adds. A 96 row tile does not divide 2,048, so
+    `patch_50` ran 22 tiles down, 2,112 rows, and the extra 64 rows were
+    multiply-adds on zeros, about 3%. 128 divides it exactly. This part of
+    the gain exists only because this n fits the tile.
+  - The other 26 million or so is outside the compute loop. That is by
+    subtraction, not read off the page: `patch_50`'s count for the
+    loading lines is not known, because its recording was lost. It needs
+    a fresh `patch_50` profile.
+  - Rule "L1TEX Global Store Access Pattern", estimated speedup 46.83%:
+    only 8 of 32 bytes per sector are used. This is the write of c at the
+    end. One store instruction writes one float per thread, and
+    neighbouring threads are 4 floats apart, so it fills 2 of the 8
+    floats in each sector it touches. Each sector is visited 4 times.
+  - The line that writes c is 0.1% of instructions but 6.91% of stall
+    samples. Estimate: if a wide store halves those stalls, that is 3.5%
+    of the 42% of cycles that issue nothing, about 1.5% of the run time,
+    and 3% if they all went. Far below the 46.83% on the rule.
+
+### 07 batched_load
+
+- **Change:** the kernel of variant 6 with a cheaper load stage. Kernel
+  `batched_48`.
+  - Each load fetches four neighbouring values, so a thread does 4 global
+    loads a round, down from 12.
+  - All 4 are sent before the first store, so the trips to global memory
+    overlap. `full_48` already sends some in fours, but the leftovers go one
+    at a time.
+  - n must be a multiple of 4. The launcher stops with an error otherwise.
+- **Prototype**, timed before this was written, in place of a prediction, at
+  n = 2^11: 2.78 ms. The two halves, tried at 24 warps and x = 48: 3.60 ms
+  with neither, 3.16 ms with the loads batched, 2.97 ms with them four wide
+  as well.
+- **Measured:** in the same run:
+
+  | n    | `batched_48` | vs `full_48` | vs `patch_50` |
+  | ---- | ------------ | ------------ | ------------- |
+  | 2^8  | 42.4 us      | 1.17x        | 1.02x         |
+  | 2^10 | 0.387 ms     | 1.25x        | 1.37x         |
+  | 2^11 | 2.87 ms      | 1.18x        | 1.29x         |
+
+- **Profile:** `batched_48` at n = 2^11, with `full_48` in brackets.
+  - Prediction, against `full_48` (400 million instructions, No Eligible
+    42%). Both numbers go down.
+    - Executed instructions: with wide loads a thread executes 3 loads
+      a round instead of 12.
+    - No Eligible: less time is spent waiting on loads, which was a big
+      part of it before.
+    - Sizes, so that the two together give the measured 1.18x: about
+      370 million instructions (400 / 370 is 1.08), and No Eligible
+      about 38% (the share of cycles that issue up by about 1.08 too).
+  - Executed instructions 329 million (401 million). Down by 71
+    million, more than twice the 30 predicted.
+  - No Eligible 44.7% (42.1%). Up, not down. Issue slots busy 53.7%
+    (56.2%).
+  - Elapsed cycles 6.39 million (7.42 million): 1.16x under the profiler.
+    The model agrees: 401 / 329 is 1.22, and 53.7 / 56.2 is 0.955, which
+    multiply to 1.16.
+  - No Eligible is a share, and the run got shorter. As time, idle was
+    about 1.55 ms before and 1.42 ms after, so the waiting did fall a
+    little.
+  - Where the 71 million went, counted from the compiled code
+    (instructions on each path times how often it runs):
+
+    | Part         | `full_48` | `batched_48` | Saved |
+    | ------------ | --------- | ------------ | ----- |
+    | load stage   | 80 M      | 15 M         | 65 M  |
+    | compute loop | 317 M     | 311 M        | 6 M   |
+    | the rest     | 3 M       | 3 M          | 0     |
+    | total        | 401 M     | 329 M        | 71 M  |
+
+    - The count for `batched_48` comes to 329,392,128, exactly the
+      profiler's figure. `full_48`'s load stage is its profiler total
+      minus the other parts; walking its path gives the same, about
+      228 instructions per warp per round.
+    - A loaded float does not cost one instruction. In `full_48` each
+      one brings its address arithmetic, edge check, store and loop
+      counter: 19 instructions per float. In `batched_48` it is 3.5,
+      because all of that runs once per four floats and the loop is gone.
+    - The two lines read on `full_48`'s Source page (47 million) were
+      about half of its load stage. The rest sits on the `for` lines and
+      the index lines around them.
+    - The compute loop's source is the same, but the compiler unrolled it
+      12 steps at a time instead of 8, so it does less loop bookkeeping.
+      That is the 6 million. Why it chose differently is not known.
+    - Multiply-adds are 270 million in both, not n^3 / 32 = 268 million:
+      rounds of 48 steps overshoot 2,048 by 16 steps of zeros.
+- **Conclusion:** loading is mostly dealt with. With loading skipped after
+  the first round, this kernel takes 2.40 ms, so loading costs about 0.4 ms,
+  down from about 1.0 ms in `patch_50`.
+- **Next:** the compute loop. 2.40 ms is above cuBLAS's 2.06 ms, so better
+  loading alone cannot catch it. Unrolling the loop fully changed nothing.
+
+### 08 wide_store
+
+- **Change:** the kernel of variant 7 with a wider store of c. Kernel
+  `wide_store_48`. Each thread writes a row of its patch, 4 floats, with
+  one store: 4 stores per thread, down from 16. n must be a multiple
+  of 4.
+- **Checked before running** (same compiler version, off the card):
+  - 4 wide stores in place of 16. 64 registers, 48 KB of shared memory.
+    The compute loop is the same as variant 7's, instruction for
+    instruction.
+  - It is not quite one change. For a wide store the four sums of a row
+    must sit in neighbouring registers, and the kernel is already at the
+    limit of 64: unlimited, this one wants 66 and variant 7 wants 65. So
+    the compiler keeps one value on the stack and reloads it every
+    round. That is 6 more instructions per round, one of them a load
+    from local memory.
+  - Counted the same way as for variant 7: 331.3 million instructions,
+    against 329.4 million. Up 0.6%, so the change costs about that much
+    before the stores save anything.
+- **Prediction:** about 1.5% faster than `batched_48`, 1% to 3%. From
+  `full_48`'s profile: the line that writes c had 6.91% of the stall
+  samples (see variant 6).
+  - Called real if it is 1.5% to 2% faster: just above the benchmark's
+    noise, which is about 1%.
+- **Measured:** `batched_48` and `wide_store_48` in one run, three
+  times, at n = 2^11. `wide_store_48` was ahead all three times, by 1%
+  to 2%.
+- **Profile:** `wide_store_48` at n = 2^11, with `batched_48` in
+  brackets.
+  - Global store requests down 75%. L1 to L2 down 70%. L2 to device
+    memory up 3%: the same bytes of c reach it either way.
+  - The store rule (8 of 32 bytes per sector used) is gone.
+  - Stall share on the line that writes c: 0.89% (5.62%).
+  - Prediction reworked from that, before timing: 4.7 points of the
+    stalls, times the 45% of the run that is waiting, is about 2%, less
+    the 0.6% of extra instructions. About 1.4% faster.
+  - Elapsed cycles 6.30 million (6.39 million): 1.4% fewer.
+  - Executed instructions 331,259,904 (329,392,128): up 0.57%, exactly
+    the count made before running.
+  - No Eligible 43.5% (44.7%). Issue slots busy 54.8% (53.7%). The model
+    agrees: 54.8 / 53.7 is 1.020, over 1.006 for the instructions, gives
+    1.014.
+  - Local memory: 360,448 spill requests (0). That is 44 per warp, the
+    one value kept on the stack: stored once, reloaded every round.
+  - A new rule appears for that local memory, with estimated speedups
+    of 20.81% and 72.11%. As with the 46.83% on the store rule, these
+    are not shares of the run time.
 - **Conclusion:**
 - **Next:**
+
+## Candidates, not built
+
+- **Wide store of c.** Batch the stores: store 4 floats at a time instead
+  of one, which cuts the number of store requests to c. Found in
+  `full_48`'s profile (variant 6), estimated there at 1% to 3% of the
+  run time. Needs n to be a multiple of 4. `batched_48` does not have
+  it: it still writes c one float at a time, 16 stores per thread.
+  Now built, as variant 8.
+
+## What I learned
+
+### Techniques
+
+- **Cut loads per multiply-add.** Sharing a value between threads still
+  costs a load each time. Reusing it inside one thread is free, because it
+  sits in a register. This was the biggest gain (variant 3, 3.6x).
+- **Work in rounds when the data does not fit.** Shared memory holds a
+  fixed number of steps, whatever n is. Long rounds keep barriers cheap.
+- **Make loads wide, and send them all before using any.** Wide loads
+  remove the address arithmetic around each float; sending them together
+  overlaps the waiting (variant 7, 1.18x).
+- **Choose sizes that divide evenly:** the tile into n, and rows into 16
+  byte boundaries so that wide loads are possible.
+
+Two that sounded right and lost: seating more warps (variant 4), and
+overlapping loading with computing (variant 5).
+
+### Method
+
+- **Predict a number and a reason, and score them separately.** A right
+  number can hide a wrong reason (variant 3, and naive's No Eligible).
+- **Find the ceiling before building.** Skip the suspect work, ignore the
+  wrong answers, and time it. One such run would have shown that overlap
+  could give 1.4x at best.
+- **Size a fix first:** stall share on the line, times the share of cycles
+  that are idle. For the wide store that gave about 1.5%; the profile then
+  showed 1.4% fewer cycles.
+- **Change one thing, or add a control.** Variant 4 changed three things;
+  only `patch_24` showed that the shorter round was most of the loss.
+- **For a small gain, confirm the mechanism.** 1% to 2% is close to noise.
+  Fewer store requests and fewer stalls on that line settled it.
+
+### Concepts that held up
+
+- **Time is instructions over the share of cycles that issue one.** Every
+  speedup is fewer instructions, fewer idle cycles, or both. This explained
+  every step after variant 3, and almost all of the gain was fewer
+  instructions.
+- **Counting loads per multiply-add predicts speedup** while the load-store
+  unit is the limit, if every load through that unit is counted. In variant
+  3 loads fell 4x and time fell 3.6x. In variant 2 I bet on global loads
+  alone, and missed.
+
+### Concepts I struggled with
+
+- **"Memory bound" is not one thing.** I expected naive to miss in L2 and
+  wait on RAM. L2 held both inputs and RAM was idle; the full part was the
+  load-store unit inside the SM.
+- **Shared memory is not a way around that unit.** Its loads go through the
+  same one. Variant 2 only moved the waiting from one queue to another.
+- **Full seats are not throughput.** With twice the warps, each waited twice
+  as long. Something they share was the limit, not how many there were.
+- **Registers decide how many blocks fit.** I budgeted 30 a thread from what
+  must be live; the compiler used 64, and half the seats stayed empty. Read
+  the compiled kernel's figure before running.
+- **A load is more than one instruction.** With its address, edge check,
+  store and loop counter, each loaded float cost 19.
+- **A fitted formula belongs to its kernel.** Variant 2's barrier cost gave
+  1.6 ms for variant 3. The real figure was about 0.1 ms.
+
+### Reading Nsight Compute
+
+The order that works:
+
+1. Executed Instructions and No Eligible: which of the two moved?
+2. The pipes: is one near 100%? If so, it is the limit. If none is, go to
+   the stalls.
+3. Source page: which lines hold the stalls, and which stage they are in.
+4. Baseline against the last kernel: did the metric I aimed at move?
+
+Where I misread it:
+
+- **Compute and Memory Throughput** each show their busiest part. In naive
+  both were the load-store pipe, so they could not be compared.
+- **No Eligible** is a share, not an amount. In variant 7 it rose while
+  idle time fell, because the whole run got shorter.
+- **Not selected** is not a loss: another warp issued that cycle.
+- **Warp Stall Sampling** has two columns. All Samples is where warps spend
+  time; Not-issued Samples is where the waste is. Attributed Stalls is a
+  third thing, the instruction being waited for, and does not add to them.
+- **Barrier waiting** shows up at the barrier or next to it (in variant 5,
+  on the round loop's line), not on the slow code that caused it.
+- **Instructions per source line** undercount a statement, whose work is
+  spread over nearby lines. Two lines read 47 million; the load stage was
+  80 million.
+- **Est. Speedup** is a pointer, not a forecast. It said 46.83% for a fix
+  worth about 1.5%.
+
+### Still unclear to me
+
+- How to find the limit when no pipe is full. In `wide_store_48` 43% of
+  cycles still issue nothing, and I cannot yet say what the compute loop is
+  waiting for.
